@@ -3,6 +3,8 @@
 FOUNDATION_EXPORT NSErrorDomain const HozonErrorDomain;
 
 FOUNDATION_EXPORT NSError *HozonError(NSString *message);
+// Downloads that go on in the background can't be from anywhere else.
+FOUNDATION_EXPORT BOOL HozonIsWebURL(NSURL *URL);
 
 // A video on a page, and what its site expects a request for it to carry.
 @interface HozonMedia : NSObject

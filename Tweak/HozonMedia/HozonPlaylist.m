@@ -60,8 +60,8 @@ static NSData *HozonVectorForSequence(uint64_t sequence) {
 // the same file.
 static void HozonApplyByteRange(NSString *range, HozonPlaylistSegment *segment, NSMutableDictionary<NSURL *, NSNumber *> *ends) {
 	NSArray<NSString *> *parts = [range componentsSeparatedByString:@"@"];
-	segment.byteLength = parts.firstObject.longLongValue;
-	segment.byteOffset = parts.count > 1 ? parts[1].longLongValue : ends[segment.URL].longLongValue;
+	segment.byteLength = MAX(parts.firstObject.longLongValue, 0);
+	segment.byteOffset = MAX(parts.count > 1 ? parts[1].longLongValue : ends[segment.URL].longLongValue, 0);
 	ends[segment.URL] = @(segment.byteOffset + segment.byteLength);
 }
 
@@ -205,6 +205,10 @@ static NSInteger HozonCodecRank(HozonPlaylistVariant *variant) {
 			byteRange = nil;
 			duration = 0;
 		}
+	}
+
+	for (HozonPlaylistSegment *segment in segments) {
+		if (!HozonIsWebURL(segment.URL)) return;
 	}
 
 	_segments = segments;

@@ -1,6 +1,9 @@
 #import "HozonStreamSource.h"
 
-static NSUInteger const HozonProbePartCount = 8;
+static NSUInteger const HozonProbeCount = 64;
+// When a stream's sound stops long before its picture, the pictures would
+// otherwise all wait in memory for more of it.
+static NSUInteger const HozonWaitingMaximumLength = 128 * 1024 * 1024;
 
 @interface HozonStreamSource () <HozonTransportStreamDelegate>
 @end
@@ -36,6 +39,8 @@ static int64_t HozonReadAudioTag(NSData *data, NSUInteger *length) {
 	HozonTransportStream *_stream;
 	HozonVideoStreamTrack *_video;
 	HozonAudioStreamTrack *_audio;
+	HozonPartStream *_part;
+	BOOL _startsPart;
 	NSUInteger _index;
 	NSInteger _group;
 	BOOL _ended;
@@ -52,7 +57,7 @@ static int64_t HozonReadAudioTag(NSData *data, NSUInteger *length) {
 
 		__weak typeof(self) weakSelf = self;
 		BOOL (^readMore)(void) = ^{
-			return [weakSelf readNextPart];
+			return [weakSelf readMore];
 		};
 		_video.readMore = readMore;
 		_audio.readMore = readMore;
@@ -64,7 +69,7 @@ static int64_t HozonReadAudioTag(NSData *data, NSUInteger *length) {
 }
 
 - (void)probe {
-	while (_index < HozonProbePartCount && [self readNextPart]) {
+	for (NSUInteger count = 0; count < HozonProbeCount && [self readMore]; count++) {
 		BOOL needsVideo = _stream.hasVideo && !_video.formatDescription;
 		BOOL needsAudio = (_stream.hasAudio || _container == HozonContainerAudioFrames) && !_audio.formatDescription;
 		if (!needsVideo && !needsAudio && (_video.formatDescription || _audio.formatDescription)) break;
@@ -83,21 +88,54 @@ static int64_t HozonReadAudioTag(NSData *data, NSUInteger *length) {
 	return _audio.formatDescription ? _audio : nil;
 }
 
-- (BOOL)readNextPart {
+- (BOOL)readMore {
 	if (_ended) return NO;
 
+	if (_video.waitingLength + _audio.waitingLength > HozonWaitingMaximumLength) {
+		[self endWithError:HozonError(HozonLocalizedString(@"error.format", @"The video is in a format Hozon can't save."))];
+		return NO;
+	}
+
+	if (!_part) {
+		[self beginNextPart];
+		return YES;
+	}
+
+	@autoreleasepool {
+		NSData *data = [_part nextData];
+		if (data) {
+			[self appendData:data];
+			_startsPart = NO;
+			return YES;
+		}
+	}
+
+	NSError *error = _part.error;
+	_part = nil;
+	if (error) [self endWithError:error];
+
+	return !error;
+}
+
+- (void)endWithError:(NSError *)error {
+	_error = error;
+	_ended = YES;
+	_part = nil;
+}
+
+- (void)beginNextPart {
 	if (_index >= _reader.count) {
 		_ended = YES;
 		[_stream flush];
 		[_video finish];
 		[_audio finish];
-		return YES;
+		return;
 	}
 
 	HozonDownloadPart *part = [_reader partAtIndex:_index];
 	if (part.initialization) {
 		_index++;
-		return YES;
+		return;
 	}
 
 	if (part.group != _group) {
@@ -107,28 +145,25 @@ static int64_t HozonReadAudioTag(NSData *data, NSUInteger *length) {
 		_group = part.group;
 	}
 
-	NSError *error;
-	NSData *data = [_reader dataAtIndex:_index error:&error];
+	_part = [_reader streamAtIndex:_index];
+	_startsPart = YES;
 	_index++;
+}
 
-	if (!data) {
-		_error = error;
-		_ended = YES;
-		return NO;
+- (void)appendData:(NSData *)data {
+	if (_container != HozonContainerAudioFrames) {
+		[_stream appendData:data];
+		return;
 	}
 
-	@autoreleasepool {
-		if (_container == HozonContainerAudioFrames) {
-			NSUInteger tagLength;
-			int64_t time = HozonReadAudioTag(data, &tagLength);
-			NSData *frames = [data subdataWithRange:NSMakeRange(tagLength, data.length - tagLength)];
-			[_audio appendPacket:frames type:HozonStreamTypeAAC presentationTime:time decodeTime:time randomAccess:YES];
-		} else {
-			[_stream appendData:data];
-		}
+	int64_t time = HozonNoTime;
+	if (_startsPart) {
+		NSUInteger tagLength;
+		time = HozonReadAudioTag(data, &tagLength);
+		data = [data subdataWithRange:NSMakeRange(tagLength, data.length - tagLength)];
 	}
 
-	return YES;
+	[_audio appendPacket:data type:HozonStreamTypeAAC presentationTime:time decodeTime:time randomAccess:YES];
 }
 
 - (void)transportStream:(HozonTransportStream *)stream didReadPacket:(NSData *)packet type:(HozonStreamType)type presentationTime:(int64_t)presentationTime decodeTime:(int64_t)decodeTime randomAccess:(BOOL)randomAccess {

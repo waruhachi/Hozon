@@ -1,9 +1,7 @@
-#import <CommonCrypto/CommonCryptor.h>
 #import <Foundation/Foundation.h>
 
-#import "../../Shared/HozonLocalization/HozonLocalization.h"
 #import "../HozonDownloads/HozonDownload.h"
-#import "../HozonMedia/HozonMedia.h"
+#import "HozonPartStream.h"
 
 typedef NS_ENUM(NSInteger, HozonContainer) {
 	HozonContainerUnknown = 0,
@@ -22,6 +20,8 @@ FOUNDATION_EXPORT HozonContainer HozonContainerOfData(NSData *data);
 
 - (instancetype)initWithParts:(NSArray<HozonDownloadPart *> *)parts files:(NSArray<NSURL *> *)files track:(HozonTrack)track;
 - (HozonDownloadPart *)partAtIndex:(NSUInteger)index;
+- (HozonPartStream *)streamAtIndex:(NSUInteger)index;
+// All of it at once, for the small ones that only hold a stream's setup.
 - (NSData *)dataAtIndex:(NSUInteger)index error:(NSError **)error;
 // What the first piece with video or sound in it looks like.
 - (HozonContainer)containerWithError:(NSError **)error;

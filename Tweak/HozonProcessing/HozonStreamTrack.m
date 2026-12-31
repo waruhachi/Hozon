@@ -93,6 +93,7 @@ static BOOL HozonSetFormat(CMFormatDescriptionRef *current, CMFormatDescriptionR
 - (void)addSample:(CMSampleBufferRef)sample {
 	if (!_firstFormat) _firstFormat = (CMFormatDescriptionRef)CFRetain(CMSampleBufferGetFormatDescription(sample));
 
+	_waitingLength += CMSampleBufferGetTotalSampleSize(sample);
 	[_samples addObject:(__bridge_transfer id)sample];
 }
 
@@ -104,6 +105,7 @@ static BOOL HozonSetFormat(CMFormatDescriptionRef *current, CMFormatDescriptionR
 
 	id sample = _samples.firstObject;
 	[_samples removeObjectAtIndex:0];
+	_waitingLength -= CMSampleBufferGetTotalSampleSize((__bridge CMSampleBufferRef)sample);
 
 	return (__bridge_retained CMSampleBufferRef)sample;
 }

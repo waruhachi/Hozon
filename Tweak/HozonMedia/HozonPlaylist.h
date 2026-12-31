@@ -1,5 +1,7 @@
 #import <Foundation/Foundation.h>
 
+#import "HozonMedia.h"
+
 // One quality listed in a stream's main playlist.
 @interface HozonPlaylistVariant : NSObject
 @property (nonatomic, copy) NSURL *URL;

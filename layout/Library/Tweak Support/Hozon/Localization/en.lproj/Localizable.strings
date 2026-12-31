@@ -28,18 +28,24 @@
 "banner.finished" = "Download Finished";
 /* Title of a short message, shown while Hozon finds the video on the page. */
 "banner.looking" = "Looking for the Video";
+/* Title of a short message, shown when a downloaded video's file is gone. */
+"banner.missing" = "Can't Find This Video";
 /* Title of a short message. Photos is Apple's app. */
 "banner.photos_failed" = "Couldn't Save to Photos";
 /* Title of a short message. Photos is Apple's app. */
 "banner.photos_saved" = "Saved to Photos";
 /* Title of a short message, shown above the video's name when its download starts. */
 "banner.started" = "Downloading";
+/* Reason a download failed. Finishing is when its parts are put together into one file. */
+"error.closed" = "Safari closed each time Hozon tried to finish this video.";
 /* Reason a download failed. */
 "error.decrypt" = "Part of the video couldn't be decrypted.";
 /* Reason a download failed. */
 "error.format" = "The video is in a format Hozon can't save.";
 /* Reason a video can't be downloaded: it's a live stream. */
 "error.live" = "This video is still live. Try again once it has ended.";
+/* Reason a downloaded video can't be played. */
+"error.missing" = "Its file was renamed, moved or deleted.";
 /* Reason a download failed. */
 "error.no_space" = "There isn't enough space on this device for the video.";
 /* Shown when the web page has no video that can be downloaded. */

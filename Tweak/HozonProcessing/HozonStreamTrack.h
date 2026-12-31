@@ -10,6 +10,9 @@
 // Asked for more packets when it runs out; NO at the end of the stream.
 @property (nonatomic, copy) BOOL (^readMore)(void);
 
+// How much has been read that nobody asked for yet.
+@property (nonatomic, readonly) NSUInteger waitingLength;
+
 - (instancetype)initWithTimeline:(HozonTimeline *)timeline;
 // The stream's clock may restart here.
 - (void)beginGroup:(NSInteger)group;

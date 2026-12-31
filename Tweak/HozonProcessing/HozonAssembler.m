@@ -90,10 +90,18 @@ static BOOL HozonDataHasBytes(NSData *data, NSUInteger offset, const char *bytes
 
 	NSFileHandle *handle = [NSFileHandle fileHandleForWritingToURL:result error:nil];
 	for (NSUInteger index = 0; index < reader.count; index++) {
-		@autoreleasepool {
-			NSData *data = [reader dataAtIndex:index error:nil];
-			if (!data || ![handle writeData:data error:nil]) return nil;
+		HozonPartStream *stream = [reader streamAtIndex:index];
+		BOOL hasMore = YES;
+
+		while (hasMore) {
+			@autoreleasepool {
+				NSData *data = [stream nextData];
+				hasMore = data != nil;
+				if (data && ![handle writeData:data error:nil]) return nil;
+			}
 		}
+
+		if (stream.error) return nil;
 	}
 
 	[handle closeFile];

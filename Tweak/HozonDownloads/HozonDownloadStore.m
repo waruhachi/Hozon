@@ -87,6 +87,11 @@ static NSUInteger const HozonFileNameMaximumLength = 100;
 	return download.fileName.length ? [_downloads URLByAppendingPathComponent:download.fileName] : nil;
 }
 
+- (BOOL)hasFileForDownload:(HozonDownload *)download {
+	NSString *path = [self fileURLForDownload:download].path;
+	return path && [NSFileManager.defaultManager fileExistsAtPath:path];
+}
+
 - (NSString *)fileNameForDownload:(HozonDownload *)download extension:(NSString *)extension {
 	NSMutableCharacterSet *unwanted = [NSMutableCharacterSet characterSetWithCharactersInString:@"/\\:*?\"<>|"];
 	[unwanted formUnionWithCharacterSet:NSCharacterSet.controlCharacterSet];

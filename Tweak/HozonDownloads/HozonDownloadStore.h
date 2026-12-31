@@ -18,6 +18,8 @@
 - (NSURL *)thumbnailURLForDownload:(HozonDownload *)download;
 
 - (NSURL *)fileURLForDownload:(HozonDownload *)download;
+// NO once it was renamed, moved or deleted from outside.
+- (BOOL)hasFileForDownload:(HozonDownload *)download;
 // A name nothing in the downloads folder has yet, made from the title.
 - (NSString *)fileNameForDownload:(HozonDownload *)download extension:(NSString *)extension;
 - (NSURL *)downloadsFolder;

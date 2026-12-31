@@ -132,7 +132,7 @@ static NSString *HozonSizeString(long long bytes) {
 
 	switch (download.state) {
 		case HozonDownloadStateFailed:
-			return download.errorMessage;
+			return download.errorMessage ?: HozonLocalizedString(@"error.unknown", @"Something went wrong with this download.");
 		case HozonDownloadStateFinishing:
 			return HozonLocalizedString(@"state.finishing", @"Finishing");
 		case HozonDownloadStateFinished:

@@ -57,33 +57,45 @@ HozonContainer HozonContainerOfData(NSData *data) {
 	return _parts[index];
 }
 
+- (HozonPartStream *)streamAtIndex:(NSUInteger)index {
+	return [[HozonPartStream alloc] initWithPart:_parts[index] file:_files[index]];
+}
+
 - (NSData *)dataAtIndex:(NSUInteger)index error:(NSError **)error {
-	HozonDownloadPart *part = _parts[index];
-	NSData *data = [NSData dataWithContentsOfURL:_files[index] options:NSDataReadingMappedIfSafe error:error];
-	if (!data || !part.key) return data;
+	HozonPartStream *stream = [self streamAtIndex:index];
+	NSMutableData *whole = [NSMutableData data];
+	NSData *data;
 
-	NSMutableData *decrypted = [NSMutableData dataWithLength:data.length + kCCBlockSizeAES128];
-	size_t length = 0;
-	CCCryptorStatus status = CCCrypt(kCCDecrypt, kCCAlgorithmAES128, kCCOptionPKCS7Padding, part.key.bytes, part.key.length, part.initializationVector.bytes, data.bytes, data.length, decrypted.mutableBytes, decrypted.length, &length);
+	while ((data = [stream nextData])) [whole appendData:data];
 
-	if (status != kCCSuccess) {
-		if (error) *error = HozonError(HozonLocalizedString(@"error.decrypt", @"Part of the video couldn't be decrypted."));
+	if (stream.error) {
+		if (error) *error = stream.error;
 		return nil;
 	}
 
-	decrypted.length = length;
-	return decrypted;
+	return whole;
 }
 
 - (HozonContainer)containerWithError:(NSError **)error {
 	for (NSUInteger index = 0; index < self.count; index++) {
 		if (_parts[index].initialization) return HozonContainerFragments;
 
-		NSData *data = [self dataAtIndex:index error:error];
-		if (!data) return HozonContainerUnknown;
-
-		HozonContainer container = HozonContainerOfData(data);
+		HozonPartStream *stream = [self streamAtIndex:index];
+		HozonContainer container = HozonContainerOfData([stream nextData]);
 		if (container != HozonContainerUnknown) return container;
+
+		// A wrong key only shows at the end.
+		BOOL hasMore = YES;
+		while (hasMore) {
+			@autoreleasepool {
+				hasMore = [stream nextData] != nil;
+			}
+		}
+
+		if (stream.error) {
+			if (error) *error = stream.error;
+			return HozonContainerUnknown;
+		}
 	}
 
 	return HozonContainerUnknown;

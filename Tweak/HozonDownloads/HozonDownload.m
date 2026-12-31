@@ -1,29 +1,50 @@
 #import "HozonDownload.h"
 
-static NSString *HozonStringValue(id value) {
-	return [value isKindOfClass:NSString.class] ? value : nil;
+static NSUInteger const HozonKeyLength = 16;
+
+// A value of the wrong kind would otherwise close Safari each time it opens.
+static id HozonValue(NSDictionary *dictionary, NSString *name, Class kind) {
+	id value = dictionary[name];
+	return [value isKindOfClass:kind] ? value : nil;
 }
 
-static NSURL *HozonURLValue(id value) {
-	NSString *string = HozonStringValue(value);
+static NSURL *HozonURLValue(NSDictionary *dictionary, NSString *name) {
+	NSString *string = HozonValue(dictionary, name, NSString.class);
 	return string ? [NSURL URLWithString:string] : nil;
+}
+
+static BOOL HozonIsHeaders(id value) {
+	if (![value isKindOfClass:NSDictionary.class]) return NO;
+
+	for (id name in value) {
+		if (![name isKindOfClass:NSString.class] || ![value[name] isKindOfClass:NSString.class]) return NO;
+	}
+
+	return YES;
 }
 
 @implementation HozonDownloadPart
 
-- (instancetype)initWithDictionary:(NSDictionary *)dictionary headers:(NSArray<NSDictionary *> *)headers {
+// Nil when it couldn't be downloaded or read with what's there.
+- (instancetype)initWithDictionary:(NSDictionary *)dictionary headers:(NSArray *)headers {
+	if (![dictionary isKindOfClass:NSDictionary.class]) return nil;
+
 	if ((self = [super init])) {
-		NSUInteger headersIndex = [dictionary[@"headers"] unsignedIntegerValue];
-		_headers = headersIndex < headers.count ? headers[headersIndex] : nil;
-		_URL = HozonURLValue(dictionary[@"url"]);
-		_track = [dictionary[@"track"] integerValue];
-		_duration = [dictionary[@"duration"] doubleValue];
-		_byteOffset = [dictionary[@"offset"] longLongValue];
-		_byteLength = [dictionary[@"length"] longLongValue];
-		_key = dictionary[@"key"];
-		_initializationVector = dictionary[@"vector"];
-		_initialization = [dictionary[@"initialization"] boolValue];
-		_group = [dictionary[@"group"] integerValue];
+		NSUInteger headersIndex = [HozonValue(dictionary, @"headers", NSNumber.class) unsignedIntegerValue];
+		_headers = headersIndex < headers.count && HozonIsHeaders(headers[headersIndex]) ? headers[headersIndex] : nil;
+		_URL = HozonURLValue(dictionary, @"url");
+		_track = [HozonValue(dictionary, @"track", NSNumber.class) integerValue];
+		_duration = [HozonValue(dictionary, @"duration", NSNumber.class) doubleValue];
+		_byteOffset = [HozonValue(dictionary, @"offset", NSNumber.class) longLongValue];
+		_byteLength = [HozonValue(dictionary, @"length", NSNumber.class) longLongValue];
+		_key = HozonValue(dictionary, @"key", NSData.class);
+		_initializationVector = HozonValue(dictionary, @"vector", NSData.class);
+		_initialization = [HozonValue(dictionary, @"initialization", NSNumber.class) boolValue];
+		_group = [HozonValue(dictionary, @"group", NSNumber.class) integerValue];
+
+		BOOL isEncrypted = dictionary[@"key"] != nil;
+		if (isEncrypted && (_key.length != HozonKeyLength || _initializationVector.length != HozonKeyLength)) return nil;
+		if (!HozonIsWebURL(_URL) || _byteOffset < 0 || _byteLength < 0) return nil;
 	}
 
 	return self;
@@ -67,29 +88,46 @@ static NSURL *HozonURLValue(id value) {
 }
 
 - (instancetype)initWithDictionary:(NSDictionary *)dictionary {
-	NSString *identifier = HozonStringValue(dictionary[@"identifier"]);
+	NSString *identifier = HozonValue(dictionary, @"identifier", NSString.class);
 	if (!identifier.length) return nil;
 
 	if ((self = [super init])) {
 		_identifier = identifier;
-		_title = HozonStringValue(dictionary[@"title"]);
-		_quality = HozonStringValue(dictionary[@"quality"]);
-		_sourceURL = HozonURLValue(dictionary[@"source"]);
-		_pageURL = HozonURLValue(dictionary[@"page"]);
-		_created = [dictionary[@"created"] isKindOfClass:NSDate.class] ? dictionary[@"created"] : NSDate.date;
-		_stream = [dictionary[@"stream"] boolValue];
-		_allowsMobileData = [dictionary[@"mobileData"] boolValue];
-		_state = [dictionary[@"state"] integerValue];
-		_errorMessage = HozonStringValue(dictionary[@"error"]);
-		_fileName = HozonStringValue(dictionary[@"file"]);
-		_fileSize = [dictionary[@"size"] longLongValue];
+		_title = HozonValue(dictionary, @"title", NSString.class);
+		_quality = HozonValue(dictionary, @"quality", NSString.class);
+		_sourceURL = HozonURLValue(dictionary, @"source");
+		_pageURL = HozonURLValue(dictionary, @"page");
+		_created = HozonValue(dictionary, @"created", NSDate.class) ?: NSDate.date;
+		_stream = [HozonValue(dictionary, @"stream", NSNumber.class) boolValue];
+		_allowsMobileData = [HozonValue(dictionary, @"mobileData", NSNumber.class) boolValue];
+		_state = [HozonValue(dictionary, @"state", NSNumber.class) integerValue];
+		_errorMessage = HozonValue(dictionary, @"error", NSString.class);
+		_finishAttempts = [HozonValue(dictionary, @"attempts", NSNumber.class) integerValue];
+		_fileName = HozonValue(dictionary, @"file", NSString.class);
+		_fileSize = [HozonValue(dictionary, @"size", NSNumber.class) longLongValue];
+		_parts = [self partsFromDictionary:dictionary];
 
-		NSMutableArray *parts = [NSMutableArray array];
-		for (NSDictionary *part in dictionary[@"parts"]) [parts addObject:[[HozonDownloadPart alloc] initWithDictionary:part headers:dictionary[@"headers"]]];
-		_parts = parts;
+		// Listed as failed, so that it can still be deleted.
+		BOOL isKnownState = _state >= HozonDownloadStateDownloading && _state <= HozonDownloadStateFailed;
+		if (!isKnownState || (!_parts.count && _state != HozonDownloadStateFinished)) _state = HozonDownloadStateFailed;
 	}
 
 	return self;
+}
+
+// Without all of its pieces a video can't be put together, so it's all or none.
+- (NSArray<HozonDownloadPart *> *)partsFromDictionary:(NSDictionary *)dictionary {
+	NSArray *headers = HozonValue(dictionary, @"headers", NSArray.class);
+	NSMutableArray<HozonDownloadPart *> *parts = [NSMutableArray array];
+
+	for (NSDictionary *saved in HozonValue(dictionary, @"parts", NSArray.class)) {
+		HozonDownloadPart *part = [[HozonDownloadPart alloc] initWithDictionary:saved headers:headers];
+		if (!part) return @[];
+
+		[parts addObject:part];
+	}
+
+	return parts;
 }
 
 - (NSDictionary *)dictionary {
@@ -104,6 +142,7 @@ static NSURL *HozonURLValue(id value) {
 	dictionary[@"mobileData"] = @(self.allowsMobileData);
 	dictionary[@"state"] = @(self.state);
 	dictionary[@"error"] = self.errorMessage;
+	dictionary[@"attempts"] = @(self.finishAttempts);
 	dictionary[@"file"] = self.fileName;
 	dictionary[@"size"] = @(self.fileSize);
 	NSMutableArray<NSDictionary *> *headers = [NSMutableArray array];

@@ -1,5 +1,7 @@
 #import <Foundation/Foundation.h>
 
+#import "../HozonMedia/HozonMedia.h"
+
 typedef NS_ENUM(NSInteger, HozonDownloadState) {
 	HozonDownloadStateDownloading = 0,
 	HozonDownloadStatePaused = 1,
@@ -43,6 +45,8 @@ typedef NS_ENUM(NSInteger, HozonTrack) {
 @property (nonatomic, copy) NSArray<HozonDownloadPart *> *parts;
 @property (nonatomic) HozonDownloadState state;
 @property (nonatomic, copy) NSString *errorMessage;
+// How often Safari began finishing it without getting to the end.
+@property (nonatomic) NSInteger finishAttempts;
 // In the downloads folder, once finished.
 @property (nonatomic, copy) NSString *fileName;
 @property (nonatomic) long long fileSize;

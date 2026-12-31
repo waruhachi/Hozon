@@ -171,8 +171,15 @@
 	for (NSUInteger index = 0; index < reader.count; index++) {
 		@autoreleasepool {
 			HozonDownloadPart *part = [reader partAtIndex:index];
-			NSData *data = [reader dataAtIndex:index error:error];
-			if (!data) return nil;
+			HozonPartStream *stream = part.initialization ? nil : [reader streamAtIndex:index];
+			NSData *data = stream ? [stream nextData] : [reader dataAtIndex:index error:error];
+			if (!data) {
+				if (!stream || stream.error) {
+					if (stream && error) *error = stream.error;
+					return nil;
+				}
+				continue;
+			}
 
 			// Some playlists repeat the same setup before every piece.
 			BOOL startsFile = part.initialization || (data.length > 8 && memcmp((const uint8_t *)data.bytes + 4, "ftyp", 4) == 0);
@@ -195,11 +202,30 @@
 			}
 
 			if (![handle writeData:data error:error]) return nil;
+			if (stream && ![self writeRestOfStream:stream toHandle:handle error:error]) return nil;
 		}
 	}
 
 	[handle closeFile];
 	return files;
+}
+
+- (BOOL)writeRestOfStream:(HozonPartStream *)stream toHandle:(NSFileHandle *)handle error:(NSError **)error {
+	BOOL hasMore = YES;
+	NSError *problem;
+
+	while (hasMore && !problem) {
+		@autoreleasepool {
+			NSData *data = [stream nextData];
+			hasMore = data != nil;
+			if (data) [handle writeData:data error:&problem];
+		}
+	}
+
+	problem = problem ?: stream.error;
+	if (problem && error) *error = problem;
+
+	return !problem;
 }
 
 @end

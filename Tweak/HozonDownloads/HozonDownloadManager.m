@@ -7,6 +7,7 @@ NSNotificationName const HozonDownloadDidEndNotification = @"HozonDownloadDidEnd
 NSString *const HozonBackgroundSessionIdentifier = @"moe.waru.hozon.downloads";
 
 static NSInteger const HozonPartMaximumAttempts = 4;
+static NSInteger const HozonFinishMaximumAttempts = 2;
 static NSTimeInterval const HozonProgressInterval = 0.5;
 // Long streams have thousands of pieces, and queueing them all in one go would
 // freeze Safari for seconds.
@@ -336,8 +337,8 @@ static NSTimeInterval const HozonReconnectDelay = 1;
 	NSURLSessionDownloadTask *task;
 
 	if (resumeData) {
-		task = [self.session downloadTaskWithResumeData:resumeData];
 		[NSFileManager.defaultManager removeItemAtURL:resumeURL error:nil];
+		task = [self.session downloadTaskWithResumeData:resumeData];
 	}
 
 	if (!task) {
@@ -394,6 +395,7 @@ static NSTimeInterval const HozonReconnectDelay = 1;
 
 	download.state = HozonDownloadStateDownloading;
 	download.errorMessage = nil;
+	download.finishAttempts = 0;
 	[[self activityForDownload:download].attempts removeAllObjects];
 	[_store saveDownload:download];
 	[self continueDownload:download];
@@ -433,12 +435,20 @@ static NSTimeInterval const HozonReconnectDelay = 1;
 	HozonDownloadActivity *activity = [self activityForDownload:download];
 	if (activity.assembling) return;
 
+	// Finishing may be what closes Safari, and would then do so at every launch.
+	// Everything that arrived stays for another try.
+	if (download.finishAttempts >= HozonFinishMaximumAttempts) {
+		[self failDownload:download message:HozonLocalizedString(@"error.closed", @"Safari closed each time Hozon tried to finish this video.")];
+		return;
+	}
+
 	activity.assembling = YES;
 
 	UIApplication *application = UIApplication.sharedApplication;
 	__block UIBackgroundTaskIdentifier backgroundTask = [application beginBackgroundTaskWithName:@"moe.waru.hozon.assembly"
 																			   expirationHandler:^{
 																				   // Safari is suspended and carries on when it's next open.
+																				   [self setFinishAttempts:0 ofDownload:download];
 																				   [application endBackgroundTask:backgroundTask];
 																				   backgroundTask = UIBackgroundTaskInvalid;
 																			   }];
@@ -450,6 +460,11 @@ static NSTimeInterval const HozonReconnectDelay = 1;
 	NSURL *thumbnailURL = [_store thumbnailURLForDownload:download];
 
 	dispatch_async(_assemblyQueue, ^{
+		// Not any sooner, as only the one being finished can be the cause.
+		dispatch_sync(dispatch_get_main_queue(), ^{
+			[self setFinishAttempts:download.finishAttempts + 1 ofDownload:download];
+		});
+
 		NSError *error;
 		NSURL *assembled = [HozonAssembler assembleParts:download.parts files:files stream:download.stream workFolder:workFolder error:&error];
 		if (assembled) [HozonAssembler writeThumbnailOfVideo:assembled toURL:thumbnailURL];
@@ -461,6 +476,13 @@ static NSTimeInterval const HozonReconnectDelay = 1;
 			backgroundTask = UIBackgroundTaskInvalid;
 		});
 	});
+}
+
+- (void)setFinishAttempts:(NSInteger)attempts ofDownload:(HozonDownload *)download {
+	if (![_downloads containsObject:download]) return;
+
+	download.finishAttempts = attempts;
+	[_store saveDownload:download];
 }
 
 - (void)finishDownload:(HozonDownload *)download withFile:(NSURL *)file error:(NSError *)error {
@@ -568,10 +590,11 @@ static NSTimeInterval const HozonReconnectDelay = 1;
 
 	if (part.byteLength > 0 && status == 200) {
 		// The server ignored the range and sent the whole file.
-		NSData *whole = [NSData dataWithContentsOfURL:location options:NSDataReadingMappedIfSafe error:nil];
-		if ((long long)whole.length < part.byteOffset + part.byteLength) return;
+		NS_VALID_UNTIL_END_OF_SCOPE NSData *whole = [NSData dataWithContentsOfURL:location options:NSDataReadingMappedIfSafe error:nil];
+		if ((long long)whole.length - part.byteOffset < part.byteLength) return;
 
-		[[whole subdataWithRange:NSMakeRange((NSUInteger)part.byteOffset, (NSUInteger)part.byteLength)] writeToURL:destination atomically:YES];
+		NSData *range = [NSData dataWithBytesNoCopy:(uint8_t *)whole.bytes + part.byteOffset length:(NSUInteger)part.byteLength freeWhenDone:NO];
+		[range writeToURL:destination atomically:YES];
 	} else if (![manager moveItemAtURL:location toURL:destination error:nil]) {
 		return;
 	}

@@ -165,22 +165,22 @@ static NSString *const HozonCellIdentifier = @"HozonDownloadCell";
 	NSURL *file = [self.manager.store fileURLForDownload:download];
 	__weak typeof(self) weakSelf = self;
 
-	if (download.state == HozonDownloadStateFinished) {
+	if (download.state == HozonDownloadStateFinished && [self.manager.store hasFileForDownload:download]) {
 		[actions addObject:[self actionWithTitle:HozonLocalizedString(@"action.play", @"Play") symbol:@"play" handler:^{
 			[weakSelf playDownload:download fromIndexPath:indexPath];
 		}]];
 		[actions addObject:[self actionWithTitle:HozonLocalizedString(@"action.share", @"Share") symbol:@"square.and.arrow.up" handler:^{
-			[weakSelf shareFile:file fromIndexPath:indexPath];
+			if ([weakSelf findFileOfDownload:download]) [weakSelf shareFile:file fromIndexPath:indexPath];
 		}]];
 
 		if ([HozonPhotosSaver canSaveVideoAtURL:file]) {
 			[actions addObject:[self actionWithTitle:HozonLocalizedString(@"action.save_photos", @"Save to Photos") symbol:@"photo.on.rectangle" handler:^{
-				[weakSelf saveFileToPhotos:file];
+				if ([weakSelf findFileOfDownload:download]) [weakSelf saveFileToPhotos:file];
 			}]];
 		}
 
 		[actions addObject:[self actionWithTitle:HozonLocalizedString(@"action.save_files", @"Save to Files") symbol:@"folder" handler:^{
-			[weakSelf saveFileToFiles:file];
+			if ([weakSelf findFileOfDownload:download]) [weakSelf saveFileToFiles:file];
 		}]];
 	}
 
@@ -208,7 +208,17 @@ static NSString *const HozonCellIdentifier = @"HozonDownloadCell";
 							 }];
 }
 
+// Says so when it's gone. Saving a file that isn't there would close Safari.
+- (BOOL)findFileOfDownload:(HozonDownload *)download {
+	if ([self.manager.store hasFileForDownload:download]) return YES;
+
+	[HozonBanner showInWindow:self.view.window symbol:@"exclamationmark.triangle.fill" title:HozonLocalizedString(@"banner.missing", @"Can't Find This Video") detail:HozonLocalizedString(@"error.missing", @"Its file was renamed, moved or deleted.") busy:NO action:nil];
+	return NO;
+}
+
 - (void)playDownload:(HozonDownload *)download fromIndexPath:(NSIndexPath *)indexPath {
+	if (![self findFileOfDownload:download]) return;
+
 	NSURL *file = [self.manager.store fileURLForDownload:download];
 	AVURLAsset *asset = [AVURLAsset URLAssetWithURL:file options:nil];
 

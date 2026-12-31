@@ -6,6 +6,11 @@ NSError *HozonError(NSString *message) {
 	return [NSError errorWithDomain:HozonErrorDomain code:1 userInfo:@{NSLocalizedDescriptionKey: message}];
 }
 
+BOOL HozonIsWebURL(NSURL *URL) {
+	NSString *scheme = URL.scheme.lowercaseString;
+	return [scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"];
+}
+
 static BOOL HozonCookieMatchesURL(NSHTTPCookie *cookie, NSURL *URL) {
 	NSString *host = URL.host.lowercaseString;
 	NSString *domain = cookie.domain.lowercaseString;
