@@ -1,0 +1,9 @@
+.theos
+.vscode
+.DS_Store
+
+/packages
+/Research
+
+# Holds paths from one Mac.
+/.clangd

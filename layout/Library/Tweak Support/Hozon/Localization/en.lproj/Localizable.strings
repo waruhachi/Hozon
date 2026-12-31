@@ -1,0 +1,102 @@
+/* Button that closes the list of video qualities. */
+"action.cancel" = "Cancel";
+/* Menu item. Copies the address of the web page a video was downloaded from. */
+"action.copy_page" = "Copy Page Link";
+/* Menu item and swipe button. Deletes a downloaded video. */
+"action.delete" = "Delete";
+/* Read aloud for the button that pauses a download. */
+"action.pause" = "Pause";
+/* Menu item. Plays a downloaded video. */
+"action.play" = "Play";
+/* Read aloud for the button that continues a paused download. */
+"action.resume" = "Resume";
+/* Read aloud for the button that restarts a failed download. */
+"action.retry" = "Try Again";
+/* Menu item. Saves a copy of the video to Apple's Files app. */
+"action.save_files" = "Save to Files";
+/* Menu item. Saves a copy of the video to Apple's Photos app. */
+"action.save_photos" = "Save to Photos";
+/* Menu item. Opens the share sheet for a downloaded video. */
+"action.share" = "Share";
+/* Title of a short message, shown above the video's name when it's already being downloaded. */
+"banner.already" = "Already Downloading";
+/* Title of a short message. The reason is shown below it. */
+"banner.cant_download" = "Can't Download This Video";
+/* Title of a short message. The reason is shown below it. */
+"banner.failed" = "Download Failed";
+/* Title of a short message, shown above the video's name. */
+"banner.finished" = "Download Finished";
+/* Title of a short message, shown while Hozon finds the video on the page. */
+"banner.looking" = "Looking for the Video";
+/* Title of a short message. Photos is Apple's app. */
+"banner.photos_failed" = "Couldn't Save to Photos";
+/* Title of a short message. Photos is Apple's app. */
+"banner.photos_saved" = "Saved to Photos";
+/* Title of a short message, shown above the video's name when its download starts. */
+"banner.started" = "Downloading";
+/* Reason a download failed. */
+"error.decrypt" = "Part of the video couldn't be decrypted.";
+/* Reason a download failed. */
+"error.format" = "The video is in a format Hozon can't save.";
+/* Reason a video can't be downloaded: it's a live stream. */
+"error.live" = "This video is still live. Try again once it has ended.";
+/* Reason a download failed. */
+"error.no_space" = "There isn't enough space on this device for the video.";
+/* Shown when the web page has no video that can be downloaded. */
+"error.no_video" = "There's no video here that Hozon can download.";
+/* Reason a video couldn't be added to Photos, which is Apple's app. */
+"error.photos_format" = "Photos can't open this kind of video.";
+/* Reason a video can't be downloaded. */
+"error.protected" = "This video is copy protected, so it can't be downloaded.";
+/* Reason a download failed. %ld is a number such as 403. */
+"error.site_refused" = "The site refused the download (error %ld).";
+/* Reason a download failed, when nothing more is known. */
+"error.unknown" = "Something went wrong with this download.";
+/* Reason a video can't be downloaded. */
+"error.unreadable" = "Hozon couldn't read this video's stream.";
+/* Reason a download failed. */
+"error.web_page" = "The site sent a web page instead of the video.";
+/* Section header in the list of downloads, for videos that haven't finished. */
+"list.active" = "In Progress";
+/* Shown in the list of downloads while it's empty. */
+"list.empty" = "Videos you download in Safari show up here.";
+/* Section header in the list of downloads, for finished videos. */
+"list.finished" = "Downloaded";
+/* Title of the list of downloads. */
+"list.title" = "Video Downloads";
+/* Name of the button in the video player that downloads the video. */
+"player.download" = "Download";
+/* Title above the list of a video's qualities, such as 720p and 1080p. */
+"quality.title" = "Choose a Quality";
+/* A video quality the site gives no name for. */
+"quality.unknown" = "Unknown";
+/* Section header in Hozon's settings. */
+"settings.downloads" = "Downloads";
+/* Main on/off switch for Hozon. */
+"settings.enabled" = "Enabled";
+/* Switch. When off, videos only download over Wi-Fi. */
+"settings.mobile_data" = "Use Mobile Data";
+/* Setting for which quality to download a video in. */
+"settings.quality" = "Quality";
+/* Choice for the Quality setting. */
+"settings.quality_ask" = "Ask Each Time";
+/* Choice for the Quality setting: always the highest quality. */
+"settings.quality_best" = "Best";
+/* Choice for the Quality setting: always the smallest file. */
+"settings.quality_smallest" = "Smallest";
+/* Switch. When on, finished videos are also added to Apple's Photos app. */
+"settings.save_photos" = "Save to Photos";
+/* Row in Safari's share sheet. Downloads the video on the page. */
+"share.download" = "Download Video";
+/* Row in Safari's share sheet. Opens the list of downloads. */
+"share.downloads" = "Video Downloads";
+/* State of a download whose parts are being put together into one file. */
+"state.finishing" = "Finishing";
+/* State of a download. */
+"state.paused" = "Paused";
+/* Download speed. %@ is a size, such as 2.1 MB. */
+"state.per_second" = "%@/s";
+/* Progress of a download. Both are sizes, such as 12 MB of 30 MB. */
+"state.size_of_size" = "%1$@ of %2$@";
+/* State of a download that hasn't received anything yet. */
+"state.waiting" = "Waiting";
